@@ -1,0 +1,897 @@
+<script>
+/* ====== [SPX] DAILY CHECKLIST - UTILITIES MODULE ====== */
+/* File: utils.html - Shared utility functions to reduce code duplication */
+/* Version: 2.5.1 - Improved with better error handling and additional utilities */
+
+(function() {
+  'use strict';
+
+  /* ====== DOM HELPERS ====== */
+
+  /**
+   * jQuery-like selector (lightweight) - Select single element
+   * @param {string} selector - CSS selector
+   * @returns {Element|null} Selected element or null
+   */
+  window.$ = function(selector) {
+    try {
+      return document.querySelector(selector);
+    } catch (e) {
+      console.warn('Invalid selector:', selector, e);
+      return null;
+    }
+  };
+
+  /**
+   * jQuery-like selector (lightweight) - Select multiple elements
+   * @param {string} selector - CSS selector
+   * @returns {NodeList} Selected elements
+   */
+  window.$$ = function(selector) {
+    try {
+      return document.querySelectorAll(selector);
+    } catch (e) {
+      console.warn('Invalid selector:', selector, e);
+      return [];
+    }
+  };
+
+  /* ====== STRING UTILITIES ====== */
+
+  /**
+   * HTML escape utility - Prevents XSS attacks
+   * @param {*} text - Text to escape
+   * @returns {string} Escaped HTML
+   */
+  window.esc = function(text) {
+    if (!text && text !== 0) return '';
+    var str = String(text);
+    var div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+  };
+
+  /**
+   * Get today's date string in YYYY-MM-DD format
+   * @returns {string} Today's date
+   */
+  window.todayStr = function() {
+    return new Date().toISOString().slice(0, 10);
+  };
+
+  /**
+   * Generate storage key for tasks
+   * @param {string} hub - Hub ID
+   * @param {string} date - Date string
+   * @returns {string} Storage key
+   */
+  window.storageKey = function(hub, date) {
+    return 'tasks_' + hub + '_' + date;
+  };
+
+  /**
+   * Truncate string with ellipsis
+   * @param {string} str - String to truncate
+   * @param {number} maxLength - Maximum length
+   * @returns {string} Truncated string
+   */
+  window.truncate = function(str, maxLength) {
+    if (!str) return '';
+    maxLength = maxLength || 50;
+    return str.length > maxLength ? str.substring(0, maxLength) + '...' : str;
+  };
+
+  /**
+   * Capitalize first letter
+   * @param {string} str - String to capitalize
+   * @returns {string} Capitalized string
+   */
+  window.capitalize = function(str) {
+    if (!str) return '';
+    return str.charAt(0).toUpperCase() + str.slice(1);
+  };
+
+  /* ====== DATE UTILITIES ====== */
+
+  window.DateUtils = {
+    /**
+     * Parse date string to Date object
+     * @param {string} dateStr - Date string (YYYY-MM-DD)
+     * @returns {Date} Date object
+     */
+    parseDate: function(dateStr) {
+      if (!dateStr) return new Date();
+      return new Date(dateStr + 'T00:00:00');
+    },
+
+    /**
+     * Format date for display
+     * @param {string|Date} date - Date to format
+     * @param {string} locale - Locale (default: 'vi-VN')
+     * @returns {string} Formatted date
+     */
+    formatDate: function(date, locale) {
+      locale = locale || 'vi-VN';
+      try {
+        return new Date(date).toLocaleDateString(locale, {
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit'
+        });
+      } catch (e) {
+        console.warn('Date format error:', e);
+        return String(date);
+      }
+    },
+
+    /**
+     * Format datetime for display
+     * @param {string|Date} date - Date to format
+     * @param {string} locale - Locale (default: 'vi-VN')
+     * @returns {string} Formatted datetime
+     */
+    formatDateTime: function(date, locale) {
+      locale = locale || 'vi-VN';
+      try {
+        return new Date(date).toLocaleString(locale);
+      } catch (e) {
+        console.warn('DateTime format error:', e);
+        return String(date);
+      }
+    },
+
+    /**
+     * Format time for display (HH:MM)
+     * @param {string|Date} date - Date to format
+     * @returns {string} Formatted time
+     */
+    formatTime: function(date) {
+      try {
+        var d = new Date(date);
+        var hours = String(d.getHours()).padStart(2, '0');
+        var minutes = String(d.getMinutes()).padStart(2, '0');
+        return hours + ':' + minutes;
+      } catch (e) {
+        console.warn('Time format error:', e);
+        return '00:00';
+      }
+    },
+
+    /**
+     * Get relative time string (e.g., "2 hours ago")
+     * @param {string|Date} date - Date to compare
+     * @param {string} locale - Locale (default: 'vi-VN')
+     * @returns {string} Relative time string
+     */
+    getRelativeTime: function(date, locale) {
+      locale = locale || 'vi-VN';
+      var now = new Date();
+      var then = new Date(date);
+      var diffMs = now - then;
+      var diffSec = Math.floor(diffMs / 1000);
+      var diffMin = Math.floor(diffSec / 60);
+      var diffHour = Math.floor(diffMin / 60);
+      var diffDay = Math.floor(diffHour / 24);
+
+      if (locale === 'vi-VN') {
+        if (diffSec < 60) return 'Vừa xong';
+        if (diffMin < 60) return diffMin + ' phút trước';
+        if (diffHour < 24) return diffHour + ' giờ trước';
+        if (diffDay < 7) return diffDay + ' ngày trước';
+        return this.formatDate(date, locale);
+      } else {
+        if (diffSec < 60) return 'Just now';
+        if (diffMin < 60) return diffMin + ' min ago';
+        if (diffHour < 24) return diffHour + ' hours ago';
+        if (diffDay < 7) return diffDay + ' days ago';
+        return this.formatDate(date, locale);
+      }
+    },
+
+    /**
+     * Get date range (start and end dates)
+     * @param {string} range - Range type (today/week/month/custom)
+     * @param {string} customStart - Custom start date
+     * @param {string} customEnd - Custom end date
+     * @returns {Object} Object with start and end dates
+     */
+    getDateRange: function(range, customStart, customEnd) {
+      var today = new Date();
+      var start, end;
+
+      switch(range) {
+        case 'today':
+          start = today;
+          end = today;
+          break;
+        case 'week':
+          start = new Date(today);
+          var dayOfWeek = today.getDay();
+          // Monday is start of week
+          start.setDate(today.getDate() - (dayOfWeek === 0 ? 6 : dayOfWeek - 1));
+          end = new Date(start);
+          end.setDate(start.getDate() + 6);
+          break;
+        case 'month':
+          start = new Date(today.getFullYear(), today.getMonth(), 1);
+          end = new Date(today.getFullYear(), today.getMonth() + 1, 0);
+          break;
+        case 'custom':
+          if (customStart) start = new Date(customStart + 'T00:00:00');
+          if (customEnd) end = new Date(customEnd + 'T23:59:59');
+          break;
+        default:
+          start = today;
+          end = today;
+      }
+
+      return {
+        start: start ? start.toISOString().slice(0, 10) : todayStr(),
+        end: end ? end.toISOString().slice(0, 10) : todayStr()
+      };
+    },
+
+    /**
+     * Check if date is today
+     * @param {string|Date} date - Date to check
+     * @returns {boolean} True if date is today
+     */
+    isToday: function(date) {
+      var d = new Date(date);
+      var today = new Date();
+      return d.toDateString() === today.toDateString();
+    },
+
+    /**
+     * Add days to date
+     * @param {string|Date} date - Base date
+     * @param {number} days - Days to add (can be negative)
+     * @returns {string} New date in YYYY-MM-DD format
+     */
+    addDays: function(date, days) {
+      var d = new Date(date);
+      d.setDate(d.getDate() + days);
+      return d.toISOString().slice(0, 10);
+    }
+  };
+
+  /* ====== ARRAY UTILITIES ====== */
+
+  window.ArrayUtils = {
+    /**
+     * Group array by key
+     * @param {Array} array - Array to group
+     * @param {string|Function} key - Property name or function to get grouping value
+     * @returns {Object} Grouped object
+     */
+    groupBy: function(array, key) {
+      if (!array || !Array.isArray(array)) {
+        console.warn('ArrayUtils.groupBy: Invalid array provided');
+        return {};
+      }
+      return array.reduce(function(groups, item) {
+        var val = typeof key === 'function' ? key(item) : item[key];
+        if (!groups[val]) groups[val] = [];
+        groups[val].push(item);
+        return groups;
+      }, {});
+    },
+
+    /**
+     * Sort array by key
+     * @param {Array} array - Array to sort
+     * @param {string|Function} key - Property name or function to get sort value
+     * @param {boolean} descending - Sort descending (default: false)
+     * @returns {Array} Sorted array (new copy)
+     */
+    sortBy: function(array, key, descending) {
+      if (!array || !Array.isArray(array)) {
+        console.warn('ArrayUtils.sortBy: Invalid array provided');
+        return [];
+      }
+      return array.slice().sort(function(a, b) {
+        var aVal = typeof key === 'function' ? key(a) : a[key];
+        var bVal = typeof key === 'function' ? key(b) : b[key];
+
+        if (aVal < bVal) return descending ? 1 : -1;
+        if (aVal > bVal) return descending ? -1 : 1;
+        return 0;
+      });
+    },
+
+    /**
+     * Get unique array values
+     * @param {Array} array - Array to filter
+     * @param {string} key - Property name for uniqueness
+     * @returns {Array} Array with unique values
+     */
+    unique: function(array, key) {
+      if (!array || !Array.isArray(array)) {
+        console.warn('ArrayUtils.unique: Invalid array provided');
+        return [];
+      }
+      var seen = {};
+      return array.filter(function(item) {
+        var val = key ? item[key] : item;
+        if (seen[val]) return false;
+        seen[val] = true;
+        return true;
+      });
+    },
+
+    /**
+     * Chunk array into smaller arrays
+     * @param {Array} array - Array to chunk
+     * @param {number} size - Chunk size
+     * @returns {Array} Array of chunks
+     */
+    chunk: function(array, size) {
+      if (!array || !Array.isArray(array)) {
+        console.warn('ArrayUtils.chunk: Invalid array provided');
+        return [];
+      }
+      size = size || 10;
+      var chunks = [];
+      for (var i = 0; i < array.length; i += size) {
+        chunks.push(array.slice(i, i + size));
+      }
+      return chunks;
+    },
+
+    /**
+     * Flatten nested array
+     * @param {Array} array - Array to flatten
+     * @returns {Array} Flattened array
+     */
+    flatten: function(array) {
+      if (!array || !Array.isArray(array)) {
+        console.warn('ArrayUtils.flatten: Invalid array provided');
+        return [];
+      }
+      return array.reduce(function(flat, item) {
+        return flat.concat(Array.isArray(item) ? this.flatten(item) : item);
+      }.bind(this), []);
+    }
+  };
+
+  /* ====== OBJECT UTILITIES ====== */
+
+  window.ObjectUtils = {
+    /**
+     * Deep clone object
+     * @param {Object} obj - Object to clone
+     * @returns {Object} Cloned object
+     */
+    clone: function(obj) {
+      if (!obj || typeof obj !== 'object') {
+        console.warn('ObjectUtils.clone: Invalid object provided');
+        return null;
+      }
+      try {
+        return JSON.parse(JSON.stringify(obj));
+      } catch (e) {
+        console.warn('ObjectUtils.clone: Failed to clone object', e);
+        return null;
+      }
+    },
+
+    /**
+     * Merge objects (shallow merge)
+     * @param {Object} target - Target object
+     * @param {Object} source - Source object
+     * @returns {Object} Merged object
+     */
+    merge: function(target, source) {
+      if (!target || typeof target !== 'object') target = {};
+      if (!source || typeof source !== 'object') return target;
+
+      for (var key in source) {
+        if (source.hasOwnProperty(key)) {
+          target[key] = source[key];
+        }
+      }
+      return target;
+    },
+
+    /**
+     * Deep merge objects
+     * @param {Object} target - Target object
+     * @param {Object} source - Source object
+     * @returns {Object} Deep merged object
+     */
+    deepMerge: function(target, source) {
+      if (!target || typeof target !== 'object') target = {};
+      if (!source || typeof source !== 'object') return target;
+
+      for (var key in source) {
+        if (source.hasOwnProperty(key)) {
+          if (typeof source[key] === 'object' && source[key] !== null && !Array.isArray(source[key])) {
+            target[key] = this.deepMerge(target[key] || {}, source[key]);
+          } else {
+            target[key] = source[key];
+          }
+        }
+      }
+      return target;
+    },
+
+    /**
+     * Check if object is empty
+     * @param {Object} obj - Object to check
+     * @returns {boolean} True if empty
+     */
+    isEmpty: function(obj) {
+      return !obj || Object.keys(obj).length === 0;
+    },
+
+    /**
+     * Get nested property safely
+     * @param {Object} obj - Object to query
+     * @param {string} path - Dot-separated path (e.g., 'user.profile.name')
+     * @param {*} defaultValue - Default value if not found
+     * @returns {*} Property value or default
+     */
+    get: function(obj, path, defaultValue) {
+      if (!obj || !path) return defaultValue;
+
+      var keys = path.split('.');
+      var current = obj;
+
+      for (var i = 0; i < keys.length; i++) {
+        if (current[keys[i]] === undefined) {
+          return defaultValue;
+        }
+        current = current[keys[i]];
+      }
+
+      return current;
+    }
+  };
+
+  /* ====== VALIDATION UTILITIES ====== */
+
+  window.Validation = {
+    /**
+     * Validate email
+     * @param {string} email - Email to validate
+     * @returns {boolean} True if valid
+     */
+    isEmail: function(email) {
+      if (!email) return false;
+      return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+    },
+
+    /**
+     * Validate URL
+     * @param {string} url - URL to validate
+     * @returns {boolean} True if valid
+     */
+    isUrl: function(url) {
+      if (!url) return false;
+      try {
+        new URL(url);
+        return true;
+      } catch (e) {
+        return /^https?:\/\/.+/.test(url);
+      }
+    },
+
+    /**
+     * Validate date string (YYYY-MM-DD)
+     * @param {string} dateStr - Date string to validate
+     * @returns {boolean} True if valid
+     */
+    isDate: function(dateStr) {
+      if (!dateStr) return false;
+      return /^\d{4}-\d{2}-\d{2}$/.test(dateStr);
+    },
+
+    /**
+     * Validate SLA format (HH:MM)
+     * @param {string} sla - SLA time to validate
+     * @returns {boolean} True if valid
+     */
+    isSLA: function(sla) {
+      if (!sla) return false;
+      return /^\d{1,2}:\d{2}$/.test(sla);
+    },
+
+    /**
+     * Validate phone number (basic)
+     * @param {string} phone - Phone number to validate
+     * @returns {boolean} True if valid
+     */
+    isPhone: function(phone) {
+      if (!phone) return false;
+      // Basic phone validation - accepts various formats
+      return /^[\d\s\-\+\(\)]{8,}$/.test(phone);
+    },
+
+    /**
+     * Check if string is empty or whitespace
+     * @param {string} str - String to check
+     * @returns {boolean} True if empty
+     */
+    isEmpty: function(str) {
+      return !str || str.trim() === '';
+    }
+  };
+
+  /* ====== DEBOUNCE & THROTTLE ====== */
+
+  /**
+   * Debounce function - Delays execution until after wait time
+   * @param {Function} func - Function to debounce
+   * @param {number} wait - Wait time in milliseconds
+   * @returns {Function} Debounced function
+   */
+  window.debounce = function(func, wait) {
+    var timeout;
+    return function() {
+      var context = this;
+      var args = arguments;
+      clearTimeout(timeout);
+      timeout = setTimeout(function() {
+        func.apply(context, args);
+      }, wait);
+    };
+  };
+
+  /**
+   * Throttle function - Limits execution to once per limit period
+   * @param {Function} func - Function to throttle
+   * @param {number} limit - Limit time in milliseconds
+   * @returns {Function} Throttled function
+   */
+  window.throttle = function(func, limit) {
+    var inThrottle;
+    return function() {
+      var args = arguments;
+      var context = this;
+      if (!inThrottle) {
+        func.apply(context, args);
+        inThrottle = true;
+        setTimeout(function() {
+          inThrottle = false;
+        }, limit);
+      }
+    };
+  };
+
+  /* ====== STORAGE UTILITIES ====== */
+
+  window.StorageUtils = {
+    /**
+     * Safe localStorage get with JSON parse
+     * @param {string} key - Storage key
+     * @param {*} defaultValue - Default value if not found
+     * @returns {*} Parsed value or default
+     */
+    get: function(key, defaultValue) {
+      try {
+        var value = localStorage.getItem(key);
+        return value ? JSON.parse(value) : defaultValue;
+      } catch (e) {
+        console.warn('Storage get error:', e);
+        return defaultValue;
+      }
+    },
+
+    /**
+     * Safe localStorage set with JSON stringify
+     * @param {string} key - Storage key
+     * @param {*} value - Value to store
+     * @returns {boolean} True if successful
+     */
+    set: function(key, value) {
+      try {
+        localStorage.setItem(key, JSON.stringify(value));
+        return true;
+      } catch (e) {
+        console.warn('Storage set error:', e);
+        if (e.name === 'QuotaExceededError') {
+          this.clearCache();
+        }
+        return false;
+      }
+    },
+
+    /**
+     * Remove from localStorage
+     * @param {string} key - Storage key
+     * @returns {boolean} True if successful
+     */
+    remove: function(key) {
+      try {
+        localStorage.removeItem(key);
+        return true;
+      } catch (e) {
+        console.warn('Storage remove error:', e);
+        return false;
+      }
+    },
+
+    /**
+     * Clear cache entries
+     */
+    clearCache: function() {
+      try {
+        var keys = Object.keys(localStorage);
+        keys.forEach(function(key) {
+          if (key.indexOf('cache') !== -1 || key.indexOf('Cache') !== -1) {
+            localStorage.removeItem(key);
+          }
+        });
+      } catch (e) {
+        console.warn('Storage clearCache error:', e);
+      }
+    },
+
+    /**
+     * Get storage size in bytes
+     * @returns {number} Storage size
+     */
+    getSize: function() {
+      try {
+        var total = 0;
+        for (var key in localStorage) {
+          if (localStorage.hasOwnProperty(key)) {
+            total += localStorage[key].length + key.length;
+          }
+        }
+        return total;
+      } catch (e) {
+        console.warn('Storage getSize error:', e);
+        return 0;
+      }
+    },
+
+    /**
+     * Check if storage is available
+     * @returns {boolean} True if available
+     */
+    isAvailable: function() {
+      try {
+        var test = '__storage_test__';
+        localStorage.setItem(test, test);
+        localStorage.removeItem(test);
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+  };
+
+  /* ====== COLOR UTILITIES ====== */
+
+  window.ColorUtils = {
+    /**
+     * Generate color from string (for avatars, etc.)
+     * @param {string} str - String to generate color from
+     * @returns {string} HSL color string
+     */
+    stringToColor: function(str) {
+      if (!str) return 'hsl(0, 65%, 55%)';
+      var hash = 0;
+      for (var i = 0; i < str.length; i++) {
+        hash = str.charCodeAt(i) + ((hash << 5) - hash);
+      }
+      var hue = hash % 360;
+      return 'hsl(' + hue + ', 65%, 55%)';
+    },
+
+    /**
+     * Get role color
+     * @param {string} role - User role
+     * @returns {string} Hex color
+     */
+    getRoleColor: function(role) {
+      var colors = {
+        admin: '#ef4444',
+        user: '#3b82f6',
+        lead: '#10b981'
+      };
+      return colors[role] || colors.user;
+    },
+
+    /**
+     * Convert hex to RGB
+     * @param {string} hex - Hex color
+     * @returns {Object} RGB object {r, g, b}
+     */
+    hexToRgb: function(hex) {
+      var result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+      return result ? {
+        r: parseInt(result[1], 16),
+        g: parseInt(result[2], 16),
+        b: parseInt(result[3], 16)
+      } : null;
+    },
+
+    /**
+     * Get contrast color (black or white) for background
+     * @param {string} hex - Background hex color
+     * @returns {string} '#000000' or '#ffffff'
+     */
+    getContrastColor: function(hex) {
+      var rgb = this.hexToRgb(hex);
+      if (!rgb) return '#000000';
+
+      var brightness = (rgb.r * 299 + rgb.g * 587 + rgb.b * 114) / 1000;
+      return brightness > 128 ? '#000000' : '#ffffff';
+    }
+  };
+
+  /* ====== NUMBER UTILITIES ====== */
+
+  window.NumberUtils = {
+    /**
+     * Format number with thousands separator
+     * @param {number} num - Number to format
+     * @param {string} separator - Separator character (default: ',')
+     * @returns {string} Formatted number
+     */
+    format: function(num, separator) {
+      separator = separator || ',';
+      return String(num).replace(/\B(?=(\d{3})+(?!\d))/g, separator);
+    },
+
+    /**
+     * Calculate percentage
+     * @param {number} value - Value
+     * @param {number} total - Total
+     * @param {number} decimals - Decimal places (default: 0)
+     * @returns {number} Percentage
+     */
+    percentage: function(value, total, decimals) {
+      if (!total || total === 0) return 0;
+      decimals = decimals || 0;
+      return Number(((value / total) * 100).toFixed(decimals));
+    },
+
+    /**
+     * Clamp number between min and max
+     * @param {number} num - Number to clamp
+     * @param {number} min - Minimum value
+     * @param {number} max - Maximum value
+     * @returns {number} Clamped number
+     */
+    clamp: function(num, min, max) {
+      return Math.min(Math.max(num, min), max);
+    },
+
+    /**
+     * Generate random number between min and max
+     * @param {number} min - Minimum value
+     * @param {number} max - Maximum value
+     * @returns {number} Random number
+     */
+    random: function(min, max) {
+      return Math.floor(Math.random() * (max - min + 1)) + min;
+    }
+  };
+
+  /* ====== PERFORMANCE UTILITIES ====== */
+
+  window.Performance = {
+    /**
+     * Measure execution time of synchronous function
+     * @param {string} label - Label for measurement
+     * @param {Function} func - Function to measure
+     * @returns {*} Function result
+     */
+    measure: function(label, func) {
+      var start = performance.now();
+      var result = func();
+      var duration = performance.now() - start;
+
+      if (duration > 100) {
+        console.warn('[Performance] Slow operation:', label, Math.round(duration) + 'ms');
+      } else if (duration > 50) {
+        console.log('[Performance] Moderate operation:', label, Math.round(duration) + 'ms');
+      }
+
+      return result;
+    },
+
+    /**
+     * Measure execution time of async function
+     * @param {string} label - Label for measurement
+     * @param {Function} func - Async function to measure
+     * @returns {Promise} Promise with result
+     */
+    measureAsync: function(label, func) {
+      var start = performance.now();
+      return func().then(function(result) {
+        var duration = performance.now() - start;
+        if (duration > 100) {
+          console.warn('[Performance] Slow async operation:', label, Math.round(duration) + 'ms');
+        }
+        return result;
+      });
+    },
+
+    /**
+     * Get memory usage (if available)
+     * @returns {Object|null} Memory info or null
+     */
+    getMemory: function() {
+      if (performance.memory) {
+        return {
+          used: Math.round(performance.memory.usedJSHeapSize / 1048576),
+          total: Math.round(performance.memory.totalJSHeapSize / 1048576),
+          limit: Math.round(performance.memory.jsHeapSizeLimit / 1048576)
+        };
+      }
+      return null;
+    }
+  };
+
+  /* ====== LOGGER UTILITIES ====== */
+
+  window.Logger = {
+    enabled: true,
+    level: 'info', // 'debug', 'info', 'warn', 'error'
+
+    /**
+     * Debug log
+     * @param {...*} args - Arguments to log
+     */
+    debug: function() {
+      if (!this.enabled || this.level === 'info' || this.level === 'warn' || this.level === 'error') return;
+      console.log.apply(console, ['[DEBUG]'].concat(Array.prototype.slice.call(arguments)));
+    },
+
+    /**
+     * Info log
+     * @param {...*} args - Arguments to log
+     */
+    log: function() {
+      if (!this.enabled || this.level === 'warn' || this.level === 'error') return;
+      console.log.apply(console, ['[INFO]'].concat(Array.prototype.slice.call(arguments)));
+    },
+
+    /**
+     * Warning log
+     * @param {...*} args - Arguments to log
+     */
+    warn: function() {
+      if (!this.enabled || this.level === 'error') return;
+      console.warn.apply(console, ['[WARN]'].concat(Array.prototype.slice.call(arguments)));
+    },
+
+    /**
+     * Error log
+     * @param {...*} args - Arguments to log
+     */
+    error: function() {
+      if (!this.enabled) return;
+      console.error.apply(console, ['[ERROR]'].concat(Array.prototype.slice.call(arguments)));
+    }
+  };
+
+  // Set global logger if not exists
+  if (!window.logger) {
+    window.logger = window.Logger;
+  }
+
+  /* ====== INITIALIZATION ====== */
+
+  if (window.logger) {
+    window.logger.log('[Utils] Utility functions loaded successfully');
+    window.logger.log('[Utils] Available modules:', Object.keys({
+      DateUtils: window.DateUtils,
+      ArrayUtils: window.ArrayUtils,
+      ObjectUtils: window.ObjectUtils,
+      Validation: window.Validation,
+      StorageUtils: window.StorageUtils,
+      ColorUtils: window.ColorUtils,
+      NumberUtils: window.NumberUtils,
+      Performance: window.Performance,
+      Logger: window.Logger
+    }));
+  } else {
+    console.log('[Utils] Utility functions loaded successfully');
+  }
+})();
+</script>

@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>[SPX] DANH SÁCH KIỂM TRA HÀNG NGÀY</title>
+
+  <style>
+    /* ====== RESET & BASE STYLES ====== */
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+      background: #f3f4f6;
+      color: #1f2937;
+      line-height: 1.6;
+    }
+
+    /* ====== CONTAINER ====== */
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+
+    /* ====== HEADER ====== */
+    .header {
+      background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+      color: white;
+      padding: 20px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+      margin-bottom: 30px;
+    }
+
+    .header-content {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .header h1 {
+      font-size: 24px;
+      font-weight: 600;
+    }
+
+    .user-info {
+      display: flex;
+      align-items: center;
+      gap: 15px;
+    }
+
+    .user-avatar {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 600;
+      font-size: 16px;
+    }
+
+    /* ====== LOADING STATE ====== */
+    .loading {
+      text-align: center;
+      padding: 60px 20px;
+    }
+
+    .spinner {
+      border: 4px solid #f3f4f6;
+      border-top: 4px solid #ef4444;
+      border-radius: 50%;
+      width: 50px;
+      height: 50px;
+      animation: spin 1s linear infinite;
+      margin: 0 auto 20px;
+    }
+
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+
+    /* ====== CARD ====== */
+    .card {
+      background: white;
+      border-radius: 8px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+      padding-bottom: 15px;
+      border-bottom: 1px solid #e5e7eb;
+    }
+
+    .card-title {
+      font-size: 18px;
+      font-weight: 600;
+      color: #1f2937;
+    }
+
+    /* ====== BUTTONS ====== */
+    .btn {
+      padding: 10px 20px;
+      border: none;
+      border-radius: 6px;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    }
+
+    .btn-primary {
+      background: #ef4444;
+      color: white;
+    }
+
+    .btn-primary:hover {
+      background: #dc2626;
+    }
+
+    .btn-secondary {
+      background: #6b7280;
+      color: white;
+    }
+
+    .btn-secondary:hover {
+      background: #4b5563;
+    }
+
+    .btn-success {
+      background: #10b981;
+      color: white;
+    }
+
+    .btn-success:hover {
+      background: #059669;
+    }
+
+    /* ====== FORM ELEMENTS ====== */
+    .form-group {
+      margin-bottom: 15px;
+    }
+
+    .form-label {
+      display: block;
+      margin-bottom: 5px;
+      font-weight: 500;
+      color: #374151;
+    }
+
+    .form-control {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #d1d5db;
+      border-radius: 6px;
+      font-size: 14px;
+      transition: border-color 0.2s;
+    }
+
+    .form-control:focus {
+      outline: none;
+      border-color: #ef4444;
+      box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.1);
+    }
+
+    /* ====== TASKS ====== */
+    .tasks-list {
+      list-style: none;
+    }
+
+    .task-item {
+      display: flex;
+      align-items: center;
+      gap: 15px;
+      padding: 15px;
+      border: 1px solid #e5e7eb;
+      border-radius: 6px;
+      margin-bottom: 10px;
+      transition: all 0.2s;
+    }
+
+    .task-item:hover {
+      border-color: #ef4444;
+      background: #fef2f2;
+    }
+
+    .task-checkbox {
+      width: 20px;
+      height: 20px;
+      cursor: pointer;
+    }
+
+    .task-content {
+      flex: 1;
+    }
+
+    .task-text {
+      font-weight: 500;
+      color: #1f2937;
+    }
+
+    .task-category {
+      font-size: 12px;
+      color: #6b7280;
+      margin-top: 5px;
+    }
+
+    .task-completed .task-text {
+      text-decoration: line-through;
+      color: #9ca3af;
+    }
+
+    /* ====== UTILITIES ====== */
+    .hidden {
+      display: none !important;
+    }
+
+    .text-center {
+      text-align: center;
+    }
+
+    .mb-20 {
+      margin-bottom: 20px;
+    }
+
+    .error-message {
+      background: #fee2e2;
+      color: #991b1b;
+      padding: 12px;
+      border-radius: 6px;
+      margin-bottom: 20px;
+      border: 1px solid #fecaca;
+    }
+
+    .success-message {
+      background: #d1fae5;
+      color: #065f46;
+      padding: 12px;
+      border-radius: 6px;
+      margin-bottom: 20px;
+      border: 1px solid #a7f3d0;
+    }
+  </style>
+</head>
+<body>
+  <!-- Loading State -->
+  <div id="loadingScreen" class="loading">
+    <div class="spinner"></div>
+    <p>Đang tải ứng dụng...</p>
+  </div>
+
+  <!-- Main App (Hidden Initially) -->
+  <div id="appContainer" class="hidden">
+    <!-- Header -->
+    <header class="header">
+      <div class="header-content">
+        <h1>📋 [SPX] DANH SÁCH KIỂM TRA HÀNG NGÀY</h1>
+        <div class="user-info">
+          <div id="userAvatar" class="user-avatar">?</div>
+          <div>
+            <div id="userName" style="font-weight: 600;">Loading...</div>
+            <div id="userRole" style="font-size: 12px; opacity: 0.9;">...</div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Container -->
+    <div class="container">
+      <!-- Date Selector -->
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">Chọn Ngày</h2>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Ngày kiểm tra:</label>
+          <input type="date" id="dateInput" class="form-control">
+        </div>
+      </div>
+
+      <!-- Tasks Section -->
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">Danh Sách Công Việc</h2>
+          <button class="btn btn-primary" onclick="app.loadTasks()">
+            🔄 Tải lại
+          </button>
+        </div>
+
+        <div id="tasksContainer">
+          <div class="loading">
+            <p>Chưa có dữ liệu. Nhấn "Tải lại" để bắt đầu.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Include Utilities -->
+  <?!= HtmlService.createHtmlOutputFromFile('utils-improved').getContent(); ?>
+
+  <!-- Main Application Script -->
+  <script>
+    (function() {
+      'use strict';
+
+      /* ====== APPLICATION STATE ====== */
+      var app = window.app = {
+        currentUser: null,
+        currentDate: todayStr(),
+        currentHub: 'ALL',
+        tasks: []
+      };
+
+      /* ====== INITIALIZATION ====== */
+      app.init = function() {
+        Logger.log('Initializing application...');
+
+        // Set default date
+        $('#dateInput').value = app.currentDate;
+
+        // Event listeners
+        $('#dateInput').addEventListener('change', function() {
+          app.currentDate = this.value;
+          app.loadTasks();
+        });
+
+        // Authenticate user
+        app.authenticate();
+      };
+
+      /* ====== AUTHENTICATION ====== */
+      app.authenticate = function() {
+        Logger.log('Authenticating user...');
+
+        google.script.run
+          .withSuccessHandler(function(user) {
+            if (user.error) {
+              app.showError('Lỗi xác thực: ' + user.error);
+              return;
+            }
+
+            Logger.log('User authenticated:', user.email);
+            app.currentUser = user;
+            app.updateUserUI();
+            app.showApp();
+          })
+          .withFailureHandler(function(error) {
+            app.showError('Không thể xác thực: ' + error.message);
+          })
+          .whoami();
+      };
+
+      /* ====== UI UPDATES ====== */
+      app.updateUserUI = function() {
+        if (!app.currentUser) return;
+
+        var displayName = app.currentUser.displayName || app.currentUser.email.split('@')[0];
+        var initial = displayName.charAt(0).toUpperCase();
+
+        $('#userName').textContent = displayName;
+        $('#userRole').textContent = capitalize(app.currentUser.role || 'user');
+        $('#userAvatar').textContent = initial;
+        $('#userAvatar').style.background = ColorUtils.stringToColor(displayName);
+      };
+
+      app.showApp = function() {
+        $('#loadingScreen').classList.add('hidden');
+        $('#appContainer').classList.remove('hidden');
+      };
+
+      app.showError = function(message) {
+        $('#loadingScreen').innerHTML =
+          '<div class="error-message">' +
+          '<strong>Lỗi:</strong> ' + esc(message) +
+          '</div>';
+      };
+
+      /* ====== TASK MANAGEMENT ====== */
+      app.loadTasks = function() {
+        Logger.log('Loading tasks for date:', app.currentDate);
+
+        var container = $('#tasksContainer');
+        container.innerHTML = '<div class="loading"><div class="spinner"></div><p>Đang tải...</p></div>';
+
+        // For now, show a sample task list
+        // TODO: Load from backend via google.script.run
+        setTimeout(function() {
+          app.renderSampleTasks();
+        }, 500);
+      };
+
+      app.renderSampleTasks = function() {
+        var sampleTasks = [
+          { id: 1, text: 'Chấm công đầu ca', category: 'Đầu Ca', completed: false },
+          { id: 2, text: 'Kiểm tra email', category: 'Đầu Ca', completed: false },
+          { id: 3, text: 'Cập nhật báo cáo', category: 'Giữa Ca', completed: false },
+          { id: 4, text: 'Họp team', category: 'Giữa Ca', completed: false },
+          { id: 5, text: 'Chấm công cuối ca', category: 'Cuối Ca', completed: false }
+        ];
+
+        app.tasks = sampleTasks;
+        app.renderTasks();
+      };
+
+      app.renderTasks = function() {
+        var container = $('#tasksContainer');
+
+        if (!app.tasks || app.tasks.length === 0) {
+          container.innerHTML = '<p class="text-center">Không có công việc nào.</p>';
+          return;
+        }
+
+        var html = '<ul class="tasks-list">';
+
+        app.tasks.forEach(function(task) {
+          var completedClass = task.completed ? 'task-completed' : '';
+          html +=
+            '<li class="task-item ' + completedClass + '">' +
+              '<input type="checkbox" class="task-checkbox" ' +
+                'data-task-id="' + task.id + '" ' +
+                (task.completed ? 'checked' : '') +
+                ' onchange="app.toggleTask(' + task.id + ')">' +
+              '<div class="task-content">' +
+                '<div class="task-text">' + esc(task.text) + '</div>' +
+                '<div class="task-category">📁 ' + esc(task.category) + '</div>' +
+              '</div>' +
+            '</li>';
+        });
+
+        html += '</ul>';
+        container.innerHTML = html;
+      };
+
+      app.toggleTask = function(taskId) {
+        Logger.log('Toggling task:', taskId);
+
+        var task = app.tasks.find(function(t) { return t.id === taskId; });
+        if (task) {
+          task.completed = !task.completed;
+          app.renderTasks();
+
+          // TODO: Save to backend
+          Logger.log('Task updated:', task);
+        }
+      };
+
+      /* ====== START APPLICATION ====== */
+      // Wait for DOM to be ready
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', app.init);
+      } else {
+        app.init();
+      }
+
+    })();
+  </script>
+</body>
+</html>
